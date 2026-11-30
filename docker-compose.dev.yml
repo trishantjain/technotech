@@ -13,8 +13,11 @@ services:
       - "5000:5000"
       - "4000:4000"
     volumes:
-      - "C:/CommandLogs:/var/lib/ems"
-      - "C:/Snaps:/var/lib/ems/snap"
+      # Incoming, outgoing and alarm logs
+
+      - ./data:/var/lib/ems
+      # Snapshot files
+      - ./data/snapshots:/var/lib/ems/snap
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -27,8 +30,11 @@ services:
     env_file:
       - ./server/.env.development
     volumes:
-      - "C:/CommandLogs:/var/lib/ems"
-      - "C:/Snaps:/var/lib/ems/snap"
+      # Incoming, outgoing and alarm logs
+      - ./data:/var/lib/ems
+
+      # Snapshot files
+      - ./data/snapshots:/var/lib/ems/snap
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -52,8 +58,11 @@ services:
     env_file:
       - ./server/.env.development
     volumes:
-      - "C:/CommandLogs:/var/lib/ems"
-      - "C:/Snaps:/var/lib/ems/snap"
+      # Incoming, outgoing and alarm logs
+      - ./data:/var/lib/ems
+
+      # Snapshot files
+      - ./data/snapshots:/var/lib/ems/snap
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -66,8 +75,11 @@ services:
     env_file:
       - ./server/.env.development
     volumes:
-      - "C:/CommandLogs:/var/lib/ems"
-      - "C:/Snaps:/var/lib/ems/snap"
+      # Incoming, outgoing and alarm logs
+      - ./data:/var/lib/ems
+
+      # Snapshot files
+      - ./data/snapshots:/var/lib/ems/snap
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -80,13 +92,39 @@ services:
     env_file:
       - ./server/.env.development
     volumes:
-      - "C:/CommandLogs:/var/lib/ems"
-      - "C:/Snaps:/var/lib/ems/snap"
+      # Incoming, outgoing and alarm logs
+      - ./data:/var/lib/ems
+      # Snapshot files
+      - ./data/snapshots:/var/lib/ems/snap
     depends_on:
       rabbitmq:
         condition: service_healthy
     restart: unless-stopped
     init: true
+
+  # ---------------- FRONTEND ----------------
+  frontend:
+    image: ghcr.io/trishantjain/ems-frontend:v1.0.1
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      api:
+        condition: service_started
+
+  # ---------------- SIMULATOR ----------------
+  simulator:
+    image: ghcr.io/trishantjain/ems-simulator:v1.0.3
+    restart: unless-stopped
+    init: true
+    environment:
+      EMS_TCP_HOST: api
+      EMS_TCP_PORT: "4000"
+      TOTAL_DEVICES: "5"
+      SIMULATOR_MODE: random
+    depends_on:
+      api:
+        condition: service_started
 
   rabbitmq:
     image: rabbitmq:3-management

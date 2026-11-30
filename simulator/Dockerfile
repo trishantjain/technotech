@@ -15,4 +15,4 @@ ENV NODE_ENV=production
 
 EXPOSE 8090
 
-CMD ["node", "simulate_IP.js", "5"]
+CMD ["node", "simulate_IP.js", "300"]
