@@ -8,8 +8,7 @@ const path = require("path");
 
 const RECONNECT_DELAY_MS = 5000;
 
-// Alarm is considered cleared when it has not been received
-// for 10 seconds.
+// Alarm is considered cleared when it has not been received for 10 seconds.
 const ALARM_GAP_MS = 10 * 1000;
 
 let restarting = false;
@@ -40,28 +39,71 @@ let restarting = false;
 
 const activeAlarms = new Map();
 
-/*                                                                         
-| -------------------------------------------------------------------------- |
-| Alert ID Generator                                                         |
-| -------------------------------------------------------------------------- |
-|                                                                            |
-| Format:                                                                    |
-| yy_mm_dd_hh_0001                                                           |
-|                                                                            |
-| Example:                                                                   |
-| 26_09_03_16_0001                                                           |
-| */
+const IST_TIME_ZONE = "Asia/Kolkata";
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
+function formatISTTimestamp(date) {
+  const istDate = new Date(date.getTime() + IST_OFFSET_MS);
+  return istDate.toISOString().replace(/Z$/, "+05:30");
+}
+
+function getIstParts(date) {
+  const parts = new Intl.DateTimeFormat("en-IN", {
+    timeZone: IST_TIME_ZONE,
+    year: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+
+  const values = {};
+
+  for (const part of parts) {
+    if (part.type !== "literal") {
+      values[part.type] = part.value;
+    }
+  }
+
+  return {
+    yy: values.year,
+    mm: values.month,
+    dd: values.day,
+    hour24: Number(values.hour),
+  };
+}
+
+// Alert ID Generator
+// Format: yy_mm_dd_hh_0001
+// Example: 26_09_03_16_0001
 let currentHourKey = "";
 let alertSequence = 0;
 
+// Alert IDs use IST 24-hour format.
 function getHourKey(date) {
-  const yy = String(date.getFullYear()).slice(-2);
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const dd = String(date.getDate()).padStart(2, "0");
-  const hh = String(date.getHours()).padStart(2, "0");
+  const { yy, mm, dd, hour24 } = getIstParts(date);
 
-  return `${yy}_${mm}_${dd}_${hh}`;
+  return `${yy}_${mm}_${dd}_${String(hour24).padStart(2, "0")}`;
+}
+
+// Alarm filenames use IST 12-hour format.
+function getAlarmFilePath(baseDir, ip, now) {
+  const deviceDirName = String(ip).replace(/[:. ]/g, "_");
+  const deviceDir = path.join(baseDir, deviceDirName);
+
+  fs.mkdirSync(deviceDir, {
+    recursive: true,
+  });
+
+  const { mm, dd, hour24 } = getIstParts(now);
+
+  const day = Number(dd);
+  const month = Number(mm);
+  const hour12 = hour24 % 12 || 12;
+
+  const fileName = `${day}_${month}_${hour12}_Alarm.inc`;
+
+  return path.join(deviceDir, fileName);
 }
 
 function generateAlertId(now) {
@@ -77,12 +119,7 @@ function generateAlertId(now) {
   return `${hourKey}_${String(alertSequence).padStart(4, "0")}`;
 }
 
-/*                                                                         
-| -------------------------------------------------------------------------- |
-| Normalize Alarm Data                                                       |
-| -------------------------------------------------------------------------- |
-| */
-
+// Normalize Alarm Data
 function normalizeAlarms(alarms) {
   if (Array.isArray(alarms)) {
     return alarms;
@@ -100,45 +137,20 @@ function normalizeAlarms(alarms) {
   return [];
 }
 
-/*                                                                         
-| -------------------------------------------------------------------------- |
-| Log File Helper                                                            |
-| -------------------------------------------------------------------------- |
-| */
-
-function getAlarmFilePath(baseDir, ip, now) {
-  const deviceDirName = String(ip).replace(/[:. ]/g, "_");
-
-  const deviceDir = path.join(baseDir, deviceDirName);
-
-  fs.mkdirSync(deviceDir, {
-    recursive: true,
-  });
-
-  const fileName = `${now.getDate()}_${now.getMonth() + 1}_${now.getHours()}_Alarm.inc`;
-
-  return path.join(deviceDir, fileName);
-}
-
-/*                                                                         
-| -------------------------------------------------------------------------- |
-| Write Alarm Log                                                            |
-| -------------------------------------------------------------------------- |
-| */
-
+// Write Alarm Log
 function writeAlarmLog(baseDir, alarmData, now) {
   const filePath = getAlarmFilePath(baseDir, alarmData.deviceIp, now);
 
   /* * Fixed column format: * * log_timestamp * alert_id * device_ip * severity * alarm * alarm_value * start_time * end_time * status */
   const logLine = [
-    now.toISOString(),
+    formatISTTimestamp(now),
     alarmData.alertId,
     alarmData.deviceIp,
     String(alarmData.severity).toUpperCase(),
     alarmData.serviceName,
     alarmData.alarmValue,
-    alarmData.startTime.toISOString(),
-    alarmData.endTime ? alarmData.endTime.toISOString() : "null",
+    formatISTTimestamp(alarmData.startTime),
+    alarmData.endTime ? formatISTTimestamp(alarmData.endTime) : "null",
     alarmData.status,
   ].join(" | ");
 
@@ -185,11 +197,7 @@ function clearExpiredAlarms(baseDir, now) {
   }
 }
 
-                                                             
-// | -------------------------------------------------------------------------- |
-// | RabbitMQ Restart Handling                                                  |
-// | -------------------------------------------------------------------------- |
-
+// | RabbitMQ Restart Handling
 function scheduleRestart(reason) {
   if (restarting) return;
 
@@ -210,12 +218,8 @@ function scheduleRestart(reason) {
     });
   }, RECONNECT_DELAY_MS);
 }
-/*                                                                         
-| -------------------------------------------------------------------------- |
-| Start Worker                                                               |
-| -------------------------------------------------------------------------- |
-| */
 
+// | Start Worker
 async function startWorker() {
   let connection;
 

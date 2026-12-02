@@ -23,7 +23,7 @@ DOCKERIMAGE NAME: ems-backend:dev
 
 builds the backend image once.
 
-- docker compose -f docker-compose.dev.yml up -d --build
+- docker compose --env-file <specify env file path> -f docker-compose.dev.yml up -d --build api
 
 Docker creates all the containers using the same image.
 
@@ -53,10 +53,31 @@ CMD to see the logs
 
 - docker compose -f docker-compose.dev.yml logs -f api
 
+docker compose -f .\docker-compose.dev.yml up -d simulator
+
 Simulator build cmd: docker build -t ghcr.io/trishantjain/ems-simulator:v1.0.0
 UI build cmd: docker build --no-cache -t ghcr.io/trishantjain/ems-frontend:v1.0.0
 
 Image push cmd: docker push ghcr.io/trishantjain/<docker_image_name>
+
+docker compose -f docker-compose.dev.yml build api
+
+docker compose -f docker-compose.dev.yml up -d
+
+docker compose -f docker-compose.dev.yml ps
+
+FOR PRODUCTION:
+docker build -t ghcr.io/trishantjain/ems-backend:v1.0.1 ./server
+
+docker push ghcr.io/trishantjain/ems-backend:v1.0.1
+
+cd /opt/ems/deploy
+
+sudo docker compose --env-file server/.env.production -f docker-compose.prod.yml pull
+
+sudo docker compose --env-file server/.env.production -f docker-compose.prod.yml up -d
+
+sudo docker compose -f docker-compose.prod.yml ps
 
 ## High-Level Design (HLD)
 

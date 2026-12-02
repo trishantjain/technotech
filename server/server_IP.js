@@ -146,27 +146,27 @@ const memoryMonitor = setInterval(() => {
     maxSocketBufferBytes = Math.max(maxSocketBufferBytes, bufferSize);
   }
 
-  console.log("[EMS MEMORY]", {
-    time: new Date().toLocaleTimeString(),
+  // console.log("[EMS MEMORY]", {
+  //   time: new Date().toLocaleTimeString(),
 
-    heapUsedMB: (mem.heapUsed / 1024 / 1024).toFixed(2),
-    heapTotalMB: (mem.heapTotal / 1024 / 1024).toFixed(2),
+  //   heapUsedMB: (mem.heapUsed / 1024 / 1024).toFixed(2),
+  //   heapTotalMB: (mem.heapTotal / 1024 / 1024).toFixed(2),
 
-    externalMB: (mem.external / 1024 / 1024).toFixed(2),
-    arrayBuffersMB: (mem.arrayBuffers / 1024 / 1024).toFixed(2),
+  //   externalMB: (mem.external / 1024 / 1024).toFixed(2),
+  //   arrayBuffersMB: (mem.arrayBuffers / 1024 / 1024).toFixed(2),
 
-    rssMB: (mem.rss / 1024 / 1024).toFixed(2),
+  //   rssMB: (mem.rss / 1024 / 1024).toFixed(2),
 
-    totalSocketBufferMB: (totalSocketBufferBytes / 1024 / 1024).toFixed(2),
+  //   totalSocketBufferMB: (totalSocketBufferBytes / 1024 / 1024).toFixed(2),
 
-    maxSocketBufferKB: (maxSocketBufferBytes / 1024).toFixed(2),
+  //   maxSocketBufferKB: (maxSocketBufferBytes / 1024).toFixed(2),
 
-    activeDataHandlers,
-    maxActiveDataHandlers,
-    waitingForRedis,
-    waitingForAlarmQueueAdmission,
-    waitingForReadingQueueAdmission,
-  });
+  //   activeDataHandlers,
+  //   maxActiveDataHandlers,
+  //   waitingForRedis,
+  //   waitingForAlarmQueueAdmission,
+  //   waitingForReadingQueueAdmission,
+  // });
 }, 10000);
 
 // ===================== SSE: Snapshot Notifications =====================
@@ -2300,6 +2300,16 @@ const server = net.createServer((socket) => {
   logger.info(`New TCP Connection from`, clientInfo);
 
   socket.on("data", async (data) => {
+    // socket.on("data", async (data) => {
+    console.log("========== RAW TCP DEBUG ==========");
+    console.log("Remote:", socket.remoteAddress);
+    console.log("Length:", data.length);
+    console.log("HEX:", data.toString("hex"));
+    console.log("===================================");
+
+    // Existing packet-processing logic continues here
+    // });
+
     const dataStart = Date.now();
     // buffer = Buffer.concat([buffer, data]);
     socket.buffer = Buffer.concat([socket.buffer, data]);
@@ -2603,6 +2613,7 @@ const server = net.createServer((socket) => {
         }
         //* ===================== LOGGING EXTRACTED VALUES =====================
 
+        console.log("fire: ", fireAlarm);
         if (padding === 0x31 && !alreadyReplied) {
           sendX(socket);
           alreadyReplied = 40; // Load Balancing

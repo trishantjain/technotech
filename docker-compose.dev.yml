@@ -5,17 +5,17 @@ services:
     build:
       context: ./server
       dockerfile: Dockerfile
-    image: ${EMS_BACKEND_IMAGE:-ems-backend:dev}
+    image: ems-backend:dev
     command: node server_IP.js
     env_file:
       - ./server/.env.development
     ports:
-      - "5000:5000"
-      - "4000:4000"
+      - "192.168.0.3:4000:4000"
+      - "0.0.0.0:5000:5000"
     volumes:
       # Incoming, outgoing and alarm logs
-
       - ./data:/var/lib/ems
+      
       # Snapshot files
       - ./data/snapshots:/var/lib/ems/snap
     depends_on:
@@ -25,7 +25,7 @@ services:
     init: true
 
   alarm-worker:
-    image: ${EMS_BACKEND_IMAGE:-ems-backend:dev}
+    image: ems-backend:dev
     command: node workers/alarmLogWorker.js
     env_file:
       - ./server/.env.development
@@ -42,7 +42,7 @@ services:
     init: true
 
   alarmcomputation-worker:
-    image: ${EMS_BACKEND_IMAGE:-ems-backend:dev}
+    image: ems-backend:dev
     command: node workers/alarmComputationWorker.js
     env_file:
       - ./server/.env.development
@@ -53,7 +53,7 @@ services:
     init: true
 
   snapshot-worker:
-    image: ${EMS_BACKEND_IMAGE:-ems-backend:dev}
+    image: ems-backend:dev
     command: node workers/snapshotWorker.js
     env_file:
       - ./server/.env.development
@@ -70,7 +70,7 @@ services:
     init: true
 
   log-worker:
-    image: ${EMS_BACKEND_IMAGE:-ems-backend:dev}
+    image: ems-backend:dev
     command: node workers/IncLogWorker.js
     env_file:
       - ./server/.env.development
@@ -87,7 +87,7 @@ services:
     init: true
 
   reading-worker:
-    image: ${EMS_BACKEND_IMAGE:-ems-backend:dev}
+    image: ems-backend:dev
     command: node workers/readingWorker.js
     env_file:
       - ./server/.env.development
