@@ -242,11 +242,11 @@ async function startWorker() {
         fs.appendFileSync(path.join(logDir, fileName), logLine + "\n");
 
         if (data.type === "dump") {
-          if (!fileExists) {
-            console.log(`📄 [DUMP] Dump file created: ${filePath}`);
-          } else {
-            console.log(`📝 [DUMP] Dump packet appended to: ${filePath}`);
-          }
+          // if (!fileExists) {
+          //   console.log(`📄 [DUMP] Dump file created: ${filePath}`);
+          // } else {
+          //   console.log(`📝 [DUMP] Dump packet appended to: ${filePath}`);
+          // }
           console.log(`📜 [DUMP] Packet logged for ${data.ip}`);
         }
 

@@ -195,7 +195,7 @@ async function captureTechno(ip, outputPath, cameraId = null) {
             const text = d.toString();
             stdout += text;
 
-            console.log(`[ReadImage] ${text.trim()}`);
+            // console.log(`[ReadImage] ${text.trim()}`);
         });
 
         child.stderr.on("data", (d) => {
@@ -346,7 +346,7 @@ async function startWorker() {
             const cameraIP = data?.cameraIP;
             const cameraId = data?.cameraId;
 
-            console.log(ip, cameraIP, cameraType, cameraId);
+            // console.log(ip, cameraIP, cameraType, cameraId);
 
             if (!ip || !cameraIP) {
                 console.error("Invalid snapshot message (missing ip/cameraIP), dropping:", data);
@@ -398,10 +398,10 @@ async function startWorker() {
 
             const snapshotFileName = `image_${timestamp}.jpg`;
 
-            console.log(
-                "📸 Generated Snapshot Filename:",
-                snapshotFileName
-            );
+            // console.log(
+            //     "📸 Generated Snapshot Filename:",
+            //     snapshotFileName
+            // );
 
             // const macSuffix = String(ip).slice(8).replace(/[. ]/g, "_");
             const ipSuffix = String(ip).slice(8).replace(/[. ]/g, "_");
@@ -462,14 +462,14 @@ async function startWorker() {
                     );
                 } else {
 
-                    console.log("========================================");
-                    console.log("🔍 SNAPSHOT DEBUG");
-                    console.log("Source Type     :", data.type);
-                    console.log("MAC             :", ip);
-                    console.log("Is Backup       :", isBackupSnapshot);
-                    console.log("Output Path     :", snapshotOutputPath);
-                    console.log("Expected Exists :", fs.existsSync(path.dirname(snapshotOutputPath)));
-                    console.log("========================================");
+                    // console.log("========================================");
+                    // console.log("🔍 SNAPSHOT DEBUG");
+                    // console.log("Source Type     :", data.type);
+                    // console.log("MAC             :", ip);
+                    // console.log("Is Backup       :", isBackupSnapshot);
+                    // console.log("Output Path     :", snapshotOutputPath);
+                    // console.log("Expected Exists :", fs.existsSync(path.dirname(snapshotOutputPath)));
+                    // console.log("========================================");
 
                     console.log("⏰ Snapshot for Techno Camera ⏰", ip);
                     // await sleep(Number.isFinite(sparshDelayMs) ? sparshDelayMs : 3000);
@@ -478,19 +478,19 @@ async function startWorker() {
                         snapshotOutputPath,
                         cameraId
                     );
-                    console.log("========================================");
-                    console.log("✅ READIMAGE COMPLETED");
-                    console.log("Actual Output   :", actualSnapshotPath);
-                    console.log("File Exists     :", fs.existsSync(actualSnapshotPath));
+                    // console.log("========================================");
+                    // console.log("✅ READIMAGE COMPLETED");
+                    // console.log("Actual Output   :", actualSnapshotPath);
+                    // console.log("File Exists     :", fs.existsSync(actualSnapshotPath));
 
-                    if (fs.existsSync(actualSnapshotPath)) {
-                        console.log(
-                            "File Size       :",
-                            fs.statSync(actualSnapshotPath).size,
-                            "bytes"
-                        );
-                    }
-                    console.log("========================================");
+                    // if (fs.existsSync(actualSnapshotPath)) {
+                    //     console.log(
+                    //         "File Size       :",
+                    //         fs.statSync(actualSnapshotPath).size,
+                    //         "bytes"
+                    //     );
+                    // }
+                    // console.log("========================================");
                 }
 
                 const isValid = await validateImage(actualSnapshotPath);

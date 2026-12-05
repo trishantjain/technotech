@@ -243,10 +243,10 @@ async function processAlarmLifecycle(device, alarms, timestamp) {
       // Queue DB insertion.
       queueAlarmWrite(newAlarm);
 
-      console.log(
-        `🚨 Alarm created: ${serviceName} for ${device.ip}`,
-        newAlarm._id,
-      );
+      // console.log(
+      //   `🚨 Alarm created: ${serviceName} for ${device.ip}`,
+      //   newAlarm._id,
+      // );
 
       continue;
     }
@@ -271,7 +271,7 @@ async function processAlarmLifecycle(device, alarms, timestamp) {
         last_hard_state_change: timestamp,
       });
 
-      console.log(`Alarm severity changed: ${serviceName} for ${device.ip}`);
+      // console.log(`Alarm severity changed: ${serviceName} for ${device.ip}`);
     }
   }
 
@@ -301,7 +301,7 @@ async function processAlarmLifecycle(device, alarms, timestamp) {
     // Remove immediately from active memory.
     deviceAlarmMap.delete(serviceName);
 
-    console.log(`Alarm cleared: ${serviceName} for ${device.ip}`);
+    // console.log(`Alarm cleared: ${serviceName} for ${device.ip}`);
   }
 
   if (deviceAlarmMap.size === 0) {
@@ -426,16 +426,16 @@ async function start() {
       // MongoDB persistence will be handled separately.
       const alarmChanged = await updateCurrentAlarmsRedis(ip, alarms);
 
-      console.log(
-        `[LIVE-ALARM] IP: ${ip} | Changed: ${alarmChanged} | Time: ${new Date().toISOString()}`,
-      );
+      // console.log(
+      //   `[LIVE-ALARM] IP: ${ip} | Changed: ${alarmChanged} | Time: ${new Date().toISOString()}`,
+      // );
 
-      if (alarmChanged) {
-        console.log(
-          `[AlarmRedis] Updated alarms for ${ip}:`,
-          JSON.stringify(alarms, null, 2),
-        );
-      }
+      // if (alarmChanged) {
+      //   console.log(
+      //     `[AlarmRedis] Updated alarms for ${ip}:`,
+      //     JSON.stringify(alarms, null, 2),
+      //   );
+      // }
 
       // ================================================
       // MongoDB Alarm collection remains unchanged.

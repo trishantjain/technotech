@@ -2613,7 +2613,8 @@ const server = net.createServer((socket) => {
         }
         //* ===================== LOGGING EXTRACTED VALUES =====================
 
-        console.log("fire: ", fireAlarm);
+        // console.log("fire: ", fireAlarm);
+        // console.log("Out. temp:", outside);
         if (padding === 0x31 && !alreadyReplied) {
           sendX(socket);
           alreadyReplied = 40; // Load Balancing
