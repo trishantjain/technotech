@@ -58,7 +58,7 @@ function DashboardView() {
   const [selectedImage, setSelectedImage] = useState(null);
   const [selectedDevice, setSelectedDevice] = useState("");
 
-  const [dashboardMode, setDashboardMode] = useState("monitoring");
+  // const [dashboardMode, setDashboardMode] = useState("monitoring");
 
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
@@ -85,7 +85,7 @@ function DashboardView() {
 
   // LOGS
   const lastResetAtRef = useRef(Date.now());
-  const lastAlarmLogAtByMacRef = useRef({});
+  // const lastAlarmLogAtByMacRef = useRef({});
   const latestReadingsByMacRef = useRef({});
   const mapRef = useRef(null);
   // const isFetchingRef = useRef(false); // TIMING TESTING
@@ -938,6 +938,14 @@ function DashboardView() {
     setShowOpenPasswordPrompt(true);
   };
 
+  const otp = "123456"
+  const timeToLive = "03"
+
+  // Function: SENDING OTP TO OPEN LOCK
+  const sendOTP = () => {
+    sendCommand(`%L00RO${otp}${timeToLive}${getFormattedDateTime()}$$`);
+  };
+
   const handleOpenPasswordSubmit = (password) => {
     if (!password) return;
 
@@ -1678,7 +1686,7 @@ function DashboardView() {
                         <div className="fan-label">
                           {level >= 1 && level <= 4
                             ? `FG ${level}`
-                            : "NON-CRITICAL LOAD"}
+                            : "NCL"}
                         </div>
                       </div>
                     ))}
@@ -1699,6 +1707,13 @@ function DashboardView() {
                         🔐
                       </button>
                       <div className="fan-label">Open PWD</div>
+                    </div>
+
+                    <div className="fan-light">
+                      <button className="lock-btn" onClick={sendOTP}>
+                        🔐
+                      </button>
+                      <div className="fan-label">OTP</div>
                     </div>
                   </div>
                   <span>SysId: {selectedMac.slice(8)}</span>

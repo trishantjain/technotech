@@ -15,15 +15,7 @@ services:
       - /opt/ems/logs:/var/lib/ems
       - /opt/ems/snapshots:/var/lib/ems/snap
     depends_on:
-      frontend:
-    image: ${EMS_FRONTEND_IMAGE:?Set EMS_FRONTEND_IMAGE}
-    ports:
-      - "80:80"
-    depends_on:
-      - api
-    restart: unless-stopped
-
-  rabbitmq:
+      rabbitmq:
         condition: service_healthy
     restart: unless-stopped
     init: true
@@ -100,9 +92,7 @@ services:
       rabbitmq:
         condition: service_healthy
     restart: unless-stopped
-    init:
-      true
-
+    init: true
 
   rabbitmq:
     image: rabbitmq:3-management
