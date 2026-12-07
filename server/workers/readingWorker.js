@@ -45,13 +45,13 @@ async function saveReadings(readings) {
 
     const mongoWriteDurationMs = Date.now() - mongoWriteStartedAt;
 
-    console.log("[MONGODB BULK WRITE]", {
-      batchSize: readings.length,
-      durationMs: mongoWriteDurationMs,
-      insertedCount: result.upsertedCount,
-      modifiedCount: result.modifiedCount,
-      matchedCount: result.matchedCount,
-    });
+    // console.log("[MONGODB BULK WRITE]", {
+    //   batchSize: readings.length,
+    //   durationMs: mongoWriteDurationMs,
+    //   insertedCount: result.upsertedCount,
+    //   modifiedCount: result.modifiedCount,
+    //   matchedCount: result.matchedCount,
+    // });
 
     if (mongoWriteDurationMs > 3000) {
       console.warn("[MONGODB SLOW BULK WRITE]", {
