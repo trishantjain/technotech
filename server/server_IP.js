@@ -851,7 +851,7 @@ app.put("/api/device/approve/:ip", authMiddleware, async (req, res) => {
     device.approvedBy = req.user.username;
 
     console.log("Saving device");
-    console.log(device);
+    // console.log(device);
     await device.save();
     logger.info("Device saved", device);
 
