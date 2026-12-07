@@ -1,9 +1,10 @@
-name: EMS Release - Build and Publish Versioned Docker Images
+name: EMS Release - Build and Publish Docker Images
 
 on:
   push:
     tags:
-      - "v*"
+      - "backend-v*"
+      - "frontend-v*"
 
 permissions:
   contents: read
@@ -20,18 +21,32 @@ env:
 
 jobs:
   build-and-push:
-    name: Build and publish EMS release ${{ github.ref_name }}
+    name: Publish ${{ github.ref_name }}
     runs-on: ubuntu-latest
     steps:
-      - name: Validate semantic version tag
+      - name: Identify component and validate version
+        id: release
         shell: bash
         run: |
           set -euo pipefail
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Invalid release tag: $GITHUB_REF_NAME"
-            echo "Use semantic version format such as v1.0.0 or v1.2.3"
+
+          TAG="$GITHUB_REF_NAME"
+
+          if [[ "$TAG" =~ ^backend-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "component=backend" >> "$GITHUB_OUTPUT"
+            echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+            echo "image=${BACKEND_IMAGE}" >> "$GITHUB_OUTPUT"
+          elif [[ "$TAG" =~ ^frontend-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "component=frontend" >> "$GITHUB_OUTPUT"
+            echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+            echo "image=${FRONTEND_IMAGE}" >> "$GITHUB_OUTPUT"
+          else
+            echo "Invalid tag: $TAG"
+            echo "Use backend-v1.0.0 or frontend-v1.0.0"
             exit 1
           fi
+
+          echo "Releasing ${{ steps.release.outputs.component }} version"
 
       - name: Checkout tagged source
         uses: actions/checkout@v4
@@ -46,28 +61,29 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push backend release image
+      - name: Build and push backend image
+        if: steps.release.outputs.component == 'backend'
         uses: docker/build-push-action@v6
         with:
           context: ./server
           file: ./server/Dockerfile
           push: true
-          tags: ${{ env.BACKEND_IMAGE }}:${{ github.ref_name }}
+          tags: ${{ env.BACKEND_IMAGE }}:v${{ steps.release.outputs.version }}
           cache-from: type=gha,scope=ems-backend
           cache-to: type=gha,mode=max,scope=ems-backend
 
-      - name: Build and push frontend release image
+      - name: Build and push frontend image
+        if: steps.release.outputs.component == 'frontend'
         uses: docker/build-push-action@v6
         with:
           context: ./iot-dashboard-frontend
           file: ./iot-dashboard-frontend/Dockerfile
           push: true
-          tags: ${{ env.FRONTEND_IMAGE }}:${{ github.ref_name }}
+          tags: ${{ env.FRONTEND_IMAGE }}:v${{ steps.release.outputs.version }}
           cache-from: type=gha,scope=ems-frontend
           cache-to: type=gha,mode=max,scope=ems-frontend
 
-      - name: Show published release images
+      - name: Show published image
         shell: bash
         run: |
-          echo "Backend: ${BACKEND_IMAGE}:${GITHUB_REF_NAME}"
-          echo "Frontend: ${FRONTEND_IMAGE}:${GITHUB_REF_NAME}"
+          echo "Published image: ${{ steps.release.outputs.image }}:v${{ steps.release.outputs.version }}"
