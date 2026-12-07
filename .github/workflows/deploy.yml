@@ -1,110 +1,79 @@
-name: Deploy EMS App
+name: EMS CI - Build and Publish Docker Images
 
 on:
   push:
     branches:
       - master
+    paths:
+      - "server/**"
+      - "iot-dashboard-frontend/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ems-image-build
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  BACKEND_IMAGE: ghcr.io/trishantjain/ems-backend
+  FRONTEND_IMAGE: ghcr.io/trishantjain/ems-frontend
 
 jobs:
-  deploy:
+  build-and-push:
+    name: Build and publish backend + frontend
     runs-on: ubuntu-latest
-
     steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
 
-    # Checkout repository
-    - name: Checkout Code
-      uses: actions/checkout@v3
+      - name: Set immutable image tag
+        id: meta
+        shell: bash
+        run: echo "tag=sha-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
-    # Setup Node for React build
-    # - name: Setup Node
-    #   uses: actions/setup-node@v3
-    #   with:
-    #     node-version: 18
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-    # Install frontend dependencies
-    # - name: Install Frontend Dependencies
-    #   run: |
-    #     cd iot-dashboard-frontend
-    #     npm install
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-    # Build React frontend
-    # - name: Build React
-    #   run: |
-    #     cd iot-dashboard-frontend
-    #     npm run build
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./server
+          file: ./server/Dockerfile
+          push: true
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:${{ steps.meta.outputs.tag }}
+            ${{ env.BACKEND_IMAGE }}:latest
+          cache-from: type=gha,scope=ems-backend
+          cache-to: type=gha,mode=max,scope=ems-backend
 
-    # Clean old frontend files on server
-    # - name: Clean old frontend
-    #   uses: appleboy/ssh-action@v1.0.3
-    #   with:
-    #     host: ${{ secrets.EC2_HOST }}
-    #     username: ubuntu
-    #     key: ${{ secrets.EC2_SSH_KEY }}
-    #     script: |
-    #       sudo rm -rf /var/www/ems/*
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./iot-dashboard-frontend
+          file: ./iot-dashboard-frontend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:${{ steps.meta.outputs.tag }}
+            ${{ env.FRONTEND_IMAGE }}:latest
+          cache-from: type=gha,scope=ems-frontend
+          cache-to: type=gha,mode=max,scope=ems-frontend
 
-    # Upload new frontend build
-    # - name: Upload Frontend Build
-    #   uses: appleboy/scp-action@v0.1.7
-    #   with:
-    #     host: ${{ secrets.EC2_HOST }}
-    #     username: ubuntu
-    #     key: ${{ secrets.EC2_SSH_KEY }}
-    #     source: "iot-dashboard-frontend/build"
-    #     target: "/var/www/ems/"
-
-
-    # Deploy backend docker containers
-    - name: Deploy Backend
-      uses: appleboy/ssh-action@v1.0.3
-      with:
-        host: ${{ secrets.EC2_HOST }}
-        username: ubuntu
-        key: ${{ secrets.EC2_SSH_KEY }}
-        script: |
-          set -e
-
-          cd /home/ubuntu/technotech
-
-          echo "Pull latest code"
-          git fetch origin
-          git reset --hard origin/master
-
-          echo "Validate compose services"
-          docker compose config --services | grep -qx api
-
-          echo "Stop old containers"
-          docker compose down
-
-          echo "Start dependencies"
-          docker compose up -d --build mongo rabbitmq
-          sleep 25
-
-          echo "Start API"
-          docker compose up -d --build --force-recreate api
-
-          echo "Waiting for API to be ready..."
-          sleep 20
-
-          echo "Verify API container is running"
-          docker ps --filter "name=ems-api"
-          docker inspect -f '{{.State.Running}}' ems-api | grep true
-
-          echo "Verify API health"
-          curl -fsS http://localhost:5000/api/ping
-
-          echo "Start workers"
-          docker compose up -d --build --force-recreate alarm-worker alarmcomputation-worker snapshot-worker log-worker
-
-          echo "Cleanup unused docker images"
-          docker system prune -f
-
-    # Reload Nginx so new build is served
-    # - name: Reload Nginx
-    #   uses: appleboy/ssh-action@v1.0.3
-    #   with:
-    #     host: ${{ secrets.EC2_HOST }}
-    #     username: ubuntu
-    #     key: ${{ secrets.EC2_SSH_KEY }}
-    #     script: |
-    #       sudo systemctl reload nginx
+      - name: Show published image references
+        shell: bash
+        run: |
+          echo "Backend: ${BACKEND_IMAGE}:sha-${GITHUB_SHA}"
+          echo "Backend: ${BACKEND_IMAGE}:latest"
+          echo "Frontend: ${FRONTEND_IMAGE}:sha-${GITHUB_SHA}"
+          echo "Frontend: ${FRONTEND_IMAGE}:latest"
