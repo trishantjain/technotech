@@ -1,4 +1,4 @@
-name: EMS Production CI/CD
+name: EMS CI - Build and Publish Docker Images
 
 on:
   push:
@@ -15,7 +15,7 @@ permissions:
   packages: write
 
 concurrency:
-  group: ems-production-deploy
+  group: ems-image-build
   cancel-in-progress: false
 
 env:
@@ -27,13 +27,11 @@ jobs:
   build-and-push:
     name: Build and publish backend + frontend
     runs-on: ubuntu-latest
-    outputs:
-      image_tag: ${{ steps.meta.outputs.tag }}
     steps:
-      - name: Checkout
+      - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Set image tag
+      - name: Set immutable image tag
         id: meta
         shell: bash
         run: echo "tag=sha-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
@@ -41,14 +39,14 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Login to GHCR
+      - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push backend
+      - name: Build and push backend image
         uses: docker/build-push-action@v6
         with:
           context: ./server
@@ -56,10 +54,11 @@ jobs:
           push: true
           tags: |
             ${{ env.BACKEND_IMAGE }}:${{ steps.meta.outputs.tag }}
+            ${{ env.BACKEND_IMAGE }}:latest
           cache-from: type=gha,scope=ems-backend
           cache-to: type=gha,mode=max,scope=ems-backend
 
-      - name: Build and push frontend
+      - name: Build and push frontend image
         uses: docker/build-push-action@v6
         with:
           context: ./iot-dashboard-frontend
@@ -67,80 +66,14 @@ jobs:
           push: true
           tags: |
             ${{ env.FRONTEND_IMAGE }}:${{ steps.meta.outputs.tag }}
+            ${{ env.FRONTEND_IMAGE }}:latest
           cache-from: type=gha,scope=ems-frontend
           cache-to: type=gha,mode=max,scope=ems-frontend
 
-  deploy-production:
-    name: Deploy to production (manual approval)
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    environment:
-      name: production
-    steps:
-      - name: Deploy approved images over SSH
-        uses: appleboy/ssh-action@v1.2.2
-        env:
-          BACKEND_IMAGE: ${{ env.BACKEND_IMAGE }}:${{ needs.build-and-push.outputs.image_tag }}
-          FRONTEND_IMAGE: ${{ env.FRONTEND_IMAGE }}:${{ needs.build-and-push.outputs.image_tag }}
-          COMPOSE_FILE: /opt/ems/deploy/docker-compose.prod.yml
-        with:
-          host: ${{ secrets.PROD_HOST }}
-          username: ${{ secrets.PROD_USER }}
-          key: ${{ secrets.PROD_SSH_KEY }}
-          envs: BACKEND_IMAGE,FRONTEND_IMAGE,COMPOSE_FILE
-          script: |
-            set -eu
-
-            echo "Checking available disk space..."
-            AVAILABLE_KB=$(df -Pk / | awk 'NR==2 {print $4}')
-            if [ "$AVAILABLE_KB" -lt 5242880 ]; then
-              echo "ERROR: Less than 5 GiB free on root filesystem. Aborting before image pull."
-              exit 1
-            fi
-
-            if [ ! -f "$COMPOSE_FILE" ]; then
-              echo "ERROR: Compose file not found: $COMPOSE_FILE"
-              exit 1
-            fi
-
-            cd "$(dirname "$COMPOSE_FILE")"
-
-            echo "Checking Compose configuration and required services..."
-            EMS_BACKEND_IMAGE="$BACKEND_IMAGE" EMS_FRONTEND_IMAGE="$FRONTEND_IMAGE" docker compose -f "$COMPOSE_FILE" config -q
-            SERVICES=$(docker compose -f "$COMPOSE_FILE" config --services)
-            for SERVICE in api alarm-worker alarmcomputation-worker snapshot-worker log-worker reading-worker frontend; do
-              if ! printf '%s\n' "$SERVICES" | grep -qx "$SERVICE"; then
-                echo "ERROR: Required service '$SERVICE' is missing from $COMPOSE_FILE"
-                echo "Add/verify the frontend service and backend worker names before deployment."
-                exit 1
-              fi
-            done
-
-            echo "Pulling approved images..."
-            EMS_BACKEND_IMAGE="$BACKEND_IMAGE" EMS_FRONTEND_IMAGE="$FRONTEND_IMAGE" docker compose -f "$COMPOSE_FILE" pull api alarm-worker alarmcomputation-worker snapshot-worker log-worker reading-worker frontend
-
-            echo "Recreating backend and frontend services..."
-            EMS_BACKEND_IMAGE="$BACKEND_IMAGE" EMS_FRONTEND_IMAGE="$FRONTEND_IMAGE" docker compose -f "$COMPOSE_FILE" up -d --no-deps --force-recreate api alarm-worker alarmcomputation-worker snapshot-worker log-worker reading-worker frontend
-
-            echo "Waiting for containers to start..."
-            sleep 15
-
-            echo "Checking container state..."
-            for SERVICE in api alarm-worker alarmcomputation-worker snapshot-worker log-worker reading-worker frontend; do
-              CID=$(EMS_BACKEND_IMAGE="$BACKEND_IMAGE" EMS_FRONTEND_IMAGE="$FRONTEND_IMAGE" docker compose -f "$COMPOSE_FILE" ps -q "$SERVICE")
-              if [ -z "$CID" ] || [ "$(docker inspect -f '{{.State.Running}}' "$CID")" != "true" ]; then
-                echo "ERROR: Service '$SERVICE' is not running."
-                EMS_BACKEND_IMAGE="$BACKEND_IMAGE" EMS_FRONTEND_IMAGE="$FRONTEND_IMAGE" docker compose -f "$COMPOSE_FILE" ps
-                exit 1
-              fi
-            done
-
-            echo "Checking API endpoint..."
-            curl --fail --silent --show-error --max-time 15 http://127.0.0.1:5000/api/ping >/dev/null
-
-            echo "Checking frontend endpoint..."
-            curl --fail --silent --show-error --max-time 15 http://127.0.0.1/ >/dev/null
-
-            echo "Deployment successful."
-            echo "Backend image: $BACKEND_IMAGE"
-            echo "Frontend image: $FRONTEND_IMAGE"
+      - name: Show published image references
+        shell: bash
+        run: |
+          echo "Backend: ${BACKEND_IMAGE}:sha-${GITHUB_SHA}"
+          echo "Backend: ${BACKEND_IMAGE}:latest"
+          echo "Frontend: ${FRONTEND_IMAGE}:sha-${GITHUB_SHA}"
+          echo "Frontend: ${FRONTEND_IMAGE}:latest"
