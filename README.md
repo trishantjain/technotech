@@ -79,6 +79,13 @@ sudo docker compose --env-file server/.env.production -f docker-compose.prod.yml
 
 sudo docker compose -f docker-compose.prod.yml ps
 
+git tag backend-v1.0.1
+git push origin backend-v1.0.1
+
+git tag frontend-v1.0.1
+git push origin frontend-v1.0.1
+
+
 ## High-Level Design (HLD)
 
 ### System Overview

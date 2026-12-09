@@ -23,6 +23,7 @@
 ☐ reduce docker image size
 ☐ Optimize IP input tag in Historical Tab
 ☐ window.prompt to be removed
+☐ Store OTP log - when, from which IP & to which mobile number OTP sent
 
 FIRMWARE CHANGES:
 

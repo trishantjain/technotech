@@ -420,6 +420,56 @@ app.post("/api/login", async (req, res) => {
   }
 });
 
+// ===================== SMS OTP API =====================
+
+app.post("/api/send-otp", authMiddleware, async (req, res) => {
+  try {
+    const { mobileNumber } = req.body;
+
+    if (!mobileNumber || !/^\+?[1-9]\d{9,14}$/.test(mobileNumber)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid mobile number",
+      });
+    }
+
+    // Generate 6-digit OTP
+    const otp = require("crypto").randomInt(100000, 1000000).toString();
+
+    // Send SMS through Android Gateway
+    const response = await axios.post(
+      `http://192.168.1.20:8080/message`,
+      {
+        textMessage: {
+          text: `Your TechnoEMS OTP is ${otp}`,
+        },
+        phoneNumbers: [mobileNumber],
+      },
+      {
+        auth: {
+          username: sms,
+          password: HwiKlbkH,
+        },
+        timeout: 15000,
+      },
+    );
+
+    return res.json({
+      success: true,
+      message: "OTP request accepted by SMS gateway",
+    });
+  } catch (error) {
+    console.error("SMS OTP Error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to send OTP",
+    });
+  }
+});
+
+// ===================== SMS OTP API =====================
+
 // *====================  USER API  ========================
 // ✅ Register new user
 app.post("/api/register-user", async (req, res) => {

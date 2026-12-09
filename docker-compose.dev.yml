@@ -10,7 +10,7 @@ services:
     env_file:
       - ./server/.env.development
     ports:
-      - "192.168.0.3:4000:4000"
+      - "192.168.1.17:4000:4000"
       - "0.0.0.0:5000:5000"
     volumes:
       # Incoming, outgoing and alarm logs
