@@ -420,11 +420,11 @@ app.post("/api/login", async (req, res) => {
   }
 });
 
-// ===================== SMS OTP API =====================
+// *===================== SMS OTP API =====================
 
 app.post("/api/send-otp", authMiddleware, async (req, res) => {
   try {
-    const { mobileNumber } = req.body;
+    const { mobileNumber, ip } = req.body;
 
     if (!mobileNumber || !/^\+?[1-9]\d{9,14}$/.test(mobileNumber)) {
       return res.status(400).json({
@@ -433,12 +433,19 @@ app.post("/api/send-otp", authMiddleware, async (req, res) => {
       });
     }
 
+    console.log("mobile");
+
     // Generate 6-digit OTP
     const otp = require("crypto").randomInt(100000, 1000000).toString();
+    const ttl = "03";
 
-    // Send SMS through Android Gateway
+    const cmd = `%L00RO${otp}${ttl}${getFormattedDateTime()}$`;
+
+    console.log("building cmd");
+
+    // Send SMS through Android Gateway | SMSGate
     const response = await axios.post(
-      `http://192.168.1.20:8080/message`,
+      `http://192.168.1.19:8080/message`,
       {
         textMessage: {
           text: `Your TechnoEMS OTP is ${otp}`,
@@ -447,12 +454,21 @@ app.post("/api/send-otp", authMiddleware, async (req, res) => {
       },
       {
         auth: {
-          username: sms,
-          password: HwiKlbkH,
+          username: "sms",
+          password: "HwiKIbkH",
         },
         timeout: 15000,
       },
     );
+
+    console.log("sending cmd");
+
+    const cmdResponse = await axios.post(`http://localhost:5000/command`, {
+      ip: "192.168.0.2",
+      command: cmd,
+    });
+
+    console.log("Command sent: ", cmdResponse);
 
     return res.json({
       success: true,
@@ -468,7 +484,7 @@ app.post("/api/send-otp", authMiddleware, async (req, res) => {
   }
 });
 
-// ===================== SMS OTP API =====================
+// *===================== SMS OTP API =====================
 
 // *====================  USER API  ========================
 // ✅ Register new user
