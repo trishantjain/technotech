@@ -422,9 +422,11 @@ app.post("/api/login", async (req, res) => {
 
 // *===================== SMS OTP API =====================
 
-app.post("/api/send-otp", authMiddleware, async (req, res) => {
+app.post("/api/send-otp", async (req, res) => {
   try {
-    const { mobileNumber, ip } = req.body;
+    const { mobileNumber, ip, smsgateip, deviceinfo } = req.body;
+
+    console.log("Mobile: ", mobileNumber);
 
     if (!mobileNumber || !/^\+?[1-9]\d{9,14}$/.test(mobileNumber)) {
       return res.status(400).json({
@@ -445,7 +447,7 @@ app.post("/api/send-otp", authMiddleware, async (req, res) => {
 
     // Send SMS through Android Gateway | SMSGate
     const response = await axios.post(
-      `http://192.168.1.19:8080/message`,
+      `http://192.168.1.3:8080/message`,
       {
         textMessage: {
           text: `Your TechnoEMS OTP is ${otp}`,
@@ -463,12 +465,12 @@ app.post("/api/send-otp", authMiddleware, async (req, res) => {
 
     console.log("sending cmd");
 
-    const cmdResponse = await axios.post(`http://localhost:5000/command`, {
-      ip: "192.168.0.2",
-      command: cmd,
-    });
+    // const cmdResponse = await axios.post(`http://localhost:5000/command`, {
+    //   ip: "192.168.0.2",
+    //   command: cmd,
+    // });
 
-    console.log("Command sent: ", cmdResponse);
+    // console.log("Command sent: ", cmdResponse);
 
     return res.json({
       success: true,
@@ -2680,7 +2682,10 @@ const server = net.createServer((socket) => {
         //* ===================== LOGGING EXTRACTED VALUES =====================
 
         // console.log("fire: ", fireAlarm);
-        // console.log("Out. temp:", outside);
+        console.log("battery:", batteryBackup);
+        console.log("HUPS: ", hupsAlarms);
+        console.log("hups bat backup: ", hupsBatBackup);
+
         if (padding === 0x31 && !alreadyReplied) {
           sendX(socket);
           alreadyReplied = 40; // Load Balancing

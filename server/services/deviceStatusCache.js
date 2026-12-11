@@ -27,10 +27,10 @@ async function initializeDeviceStatusCache() {
     `[PingRecord] Initialized status cache for ${deviceStatusCache.size} devices`,
   );
 
-  console.log(
-    "[TEST] Initialized cache:",
-    Array.from(deviceStatusCache.entries()),
-  );
+  // console.log(
+  //   "[TEST] Initialized cache:",
+  //   Array.from(deviceStatusCache.entries()),
+  // );
 }
 
 function updateDeviceStatusCache(ip, status) {

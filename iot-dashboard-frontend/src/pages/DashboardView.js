@@ -19,6 +19,7 @@ import { getFormattedDateTime } from "../utils/date.js";
 import { API } from "../config/api.js";
 import PasswordPrompt from "../components/PasswordPrompt.jsx";
 import { useNavigate } from "react-router-dom";
+import OTPPrompt from "../components/OTPPrompt.jsx";
 
 const STALE_THRESHOLD_MS = 30000; // 30 seconds
 const LIVE_LOG_LIMIT = 800;
@@ -64,6 +65,7 @@ function DashboardView() {
   const [searchTerm, setSearchTerm] = useState("");
   const [loadingDevices, setLoadingDevices] = useState(true);
   const [showOpenPasswordPrompt, setShowOpenPasswordPrompt] = useState(false);
+  const [showOTPPrompt, setShowOTPPrompt] = useState(false);
   const [deviceStatusMap, setDeviceStatusMap] = useState({});
 
   const [rackTimer, setRackTimer] = useState(0);
@@ -938,12 +940,30 @@ function DashboardView() {
     setShowOpenPasswordPrompt(true);
   };
 
-  const otp = "123456"
-  const timeToLive = "03"
+  const otp = "123456";
+  const timeToLive = "03";
 
   // Function: SENDING OTP TO OPEN LOCK
-  const sendOTP = () => {
-    sendCommand(`%L00RO${otp}${timeToLive}${getFormattedDateTime()}$$`);
+  const sendOTP = async (mobileNumber, smsGateIP) => {
+    console.log("Sending OTP api")
+    try {
+      const res = await fetch(`/${API.send_otp}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ip: selectedMac, mobileNumber,smsgateip: "192.168.1.9" }),
+      });
+      const data = await res.json();
+      setStatus(data.message);
+
+      console.log("OTP sent")
+
+      setShowOTPPrompt(false)
+    } catch (error) {
+      console.error("Command error:", error);
+      setStatus("Error sending command");
+    }
+
+    // sendCommand(`%L00RO${otp}${timeToLive}${getFormattedDateTime()}$`);
   };
 
   const handleOpenPasswordSubmit = (password) => {
@@ -1326,6 +1346,10 @@ function DashboardView() {
           />
         )}
 
+        {showOTPPrompt && (
+          <OTPPrompt onSubmit={sendOTP} onCancel={handleOpenPasswordCancel} />
+        )}
+
         {/* PANEL 1: READINGS PANEL */}
         <div className="panel">
           <div className="rack-header">
@@ -1684,9 +1708,7 @@ function DashboardView() {
                           onClick={() => handleFanClick(level)}
                         />
                         <div className="fan-label">
-                          {level >= 1 && level <= 4
-                            ? `FG ${level}`
-                            : "NCL"}
+                          {level >= 1 && level <= 4 ? `FG ${level}` : "NCL"}
                         </div>
                       </div>
                     ))}
@@ -1710,7 +1732,7 @@ function DashboardView() {
                     </div>
 
                     <div className="fan-light">
-                      <button className="lock-btn" onClick={sendOTP}>
+                      <button className="lock-btn" onClick={() => setShowOTPPrompt(true)}>
                         🔐
                       </button>
                       <div className="fan-label">OTP</div>

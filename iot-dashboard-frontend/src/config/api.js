@@ -7,5 +7,6 @@ export const API = {
     sendCommandToDevice: 'command',
     historicalData: 'historical-data',
     registerDevice: 'register-device',
-    deviceStatus: "nms/device-status"
+    deviceStatus: "nms/device-status", 
+    send_otp: "api/send-otp"
 };
