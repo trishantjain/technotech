@@ -19,7 +19,7 @@
 - Can change alarms according to threshold (diff. alarm if threshold is less than min and diff. alarm if threshold in greater than max)
 - Have to add HUPS values to the alarm service (Output voltage, UPS Output Volt, Inverter alarms to be added), have to know the updated packet structure from sir.
 - MongoDB EMS data backup
-☐ check "api/alarm-history" as baseDir var updated
+✔ check "api/alarm-history" as baseDir var updated @done(26-12-12 16:28)
 ☐ reduce docker image size
 ☐ Optimize IP input tag in Historical Tab
 ☐ window.prompt to be removed

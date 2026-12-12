@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useMemo } from "react";
 import "../../App.css";
 import { API } from "../../config/api.js";
 
@@ -17,8 +17,17 @@ const HistoricalDataTab = () => {
   const [toTime, setToTime] = useState("");
   const [alarmEntries, setAlarmEntries] = useState([]);
 
+  // Device IP search
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  // Device dropdown references
+  const deviceDropdownRef = useRef(null);
+
+  // Maximum dropdown results
+  const MAX_DEVICE_RESULTS = 30;
 
   const [loading, setLoading] = useState(false);
 
@@ -52,11 +61,106 @@ const HistoricalDataTab = () => {
   // DEVICE FILTER
   // ======================================================
 
-  const filteredDevices = devices.filter((dev) =>
-    String(dev.ip || "")
-      .toLowerCase()
-      .includes(query.toLowerCase()),
-  );
+  // ======================================================
+  // DEVICE IP SEARCH OPTIMIZATION
+  // ======================================================
+
+  // Debounce search input
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(query.trim().toLowerCase());
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  // Memoized device filtering
+  const filteredDevices = useMemo(() => {
+    if (!debouncedQuery) {
+      return [];
+    }
+
+    return devices
+      .filter((dev) => {
+        const ip = String(dev.ip || "")
+          .trim()
+          .toLowerCase();
+
+        return ip && ip.includes(debouncedQuery);
+      })
+      .slice(0, MAX_DEVICE_RESULTS);
+  }, [devices, debouncedQuery]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [debouncedQuery]);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleOutsideClick = (event) => {
+      if (
+        deviceDropdownRef.current &&
+        !deviceDropdownRef.current.contains(event.target)
+      ) {
+        setShowDropdown(false);
+        setActiveIndex(0);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+    };
+  }, []);
+
+  // Select a device
+  const handleDeviceSelect = (ip) => {
+    const selectedIP = String(ip).trim();
+
+    setQuery(selectedIP);
+    setDebouncedQuery(selectedIP.toLowerCase());
+
+    setSelectedMac(selectedIP);
+
+    setShowDropdown(false);
+    setActiveIndex(0);
+  };
+
+  // Handle keyboard navigation
+  const handleDeviceKeyDown = (e) => {
+    if (e.key === "Escape") {
+      setShowDropdown(false);
+      setActiveIndex(0);
+      return;
+    }
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+
+      setShowDropdown(true);
+
+      setActiveIndex((prev) => Math.min(prev + 1, filteredDevices.length - 1));
+    }
+
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+
+      setActiveIndex((prev) => Math.max(prev - 1, 0));
+    }
+
+    if (e.key === "Enter") {
+      if (showDropdown && filteredDevices.length > 0) {
+        e.preventDefault();
+
+        const selectedDevice = filteredDevices[activeIndex];
+
+        if (selectedDevice) {
+          handleDeviceSelect(selectedDevice.ip);
+        }
+      }
+    }
+  };
 
   // ======================================================
   // LOAD DEVICES
@@ -97,7 +201,18 @@ const HistoricalDataTab = () => {
 
   const fetchHistoricalData = async () => {
     if (!date || !time || !toTime || !selectedMac) {
-      alert("Please select device, date, from time and to time.");
+      alert("Please select a valid device IP, date, from time and to time.");
+      return;
+    }
+
+    const validDevice = devices.some(
+      (dev) =>
+        String(dev.ip || "").trim() === selectedMac &&
+        query.trim() === selectedMac,
+    );
+
+    if (!validDevice) {
+      alert("Please select a valid device from the dropdown.");
       return;
     }
 
@@ -384,7 +499,7 @@ const HistoricalDataTab = () => {
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
             {/* DEVICE */}
 
-            <div className="relative xl:col-span-1">
+            <div className="relative xl:col-span-1" ref={deviceDropdownRef}>
               <label className="block mb-2 text-xs font-medium tracking-wide text-gray-400 uppercase">
                 Device IP
               </label>
@@ -392,35 +507,63 @@ const HistoricalDataTab = () => {
               <input
                 type="text"
                 value={query}
+                autoComplete="off"
                 onChange={(e) => {
-                  setQuery(e.target.value);
+                  const value = e.target.value;
+
+                  setQuery(value);
+
+                  // Invalidate previous selection when input changes
+                  setSelectedMac("");
+
                   setShowDropdown(true);
+                  setActiveIndex(0);
                 }}
-                onFocus={() => setShowDropdown(true)}
+                onFocus={() => {
+                  if (query.trim()) {
+                    setShowDropdown(true);
+                  }
+                }}
+                onKeyDown={handleDeviceKeyDown}
                 placeholder="Search device IP"
                 className="w-full px-4 py-2.5 text-sm text-white placeholder-gray-600 bg-[#0b0f14] border border-gray-700 rounded-lg outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
               />
 
-              {showDropdown && (
-                <div className="absolute z-50 w-full mt-2 overflow-hidden overflow-y-auto border border-gray-700 rounded-lg shadow-2xl bg-[#11161d] max-h-60">
-                  {filteredDevices.length > 0 ? (
-                    filteredDevices.map((dev) => (
-                      <button
-                        key={dev.ip}
-                        type="button"
-                        onClick={() => {
-                          setQuery(dev.ip);
-                          setSelectedMac(dev.ip);
-                          setShowDropdown(false);
-                        }}
-                        className="w-full px-4 py-3 text-sm text-left text-gray-300 border-b border-gray-800 last:border-0 hover:bg-blue-500/10 hover:text-white"
-                      >
-                        {dev.ip}
-                      </button>
-                    ))
-                  ) : (
-                    <div className="px-4 py-3 text-sm text-gray-500">
-                      No matching devices found
+              {showDropdown && query.trim() && (
+                <div className="absolute z-50 w-full mt-2 overflow-hidden border border-gray-700 rounded-lg shadow-2xl bg-[#11161d]">
+                  <div className="overflow-y-auto max-h-60">
+                    {debouncedQuery !== query.trim().toLowerCase() ? (
+                      <div className="px-4 py-3 text-sm text-gray-500">
+                        Searching devices...
+                      </div>
+                    ) : filteredDevices.length > 0 ? (
+                      filteredDevices.map((dev, index) => (
+                        <button
+                          key={dev.ip}
+                          type="button"
+                          onClick={() => handleDeviceSelect(dev.ip)}
+                          className={`w-full px-4 py-3 text-sm text-left text-gray-300 border-b border-gray-800 last:border-0 transition-colors ${
+                            activeIndex === index
+                              ? "bg-blue-500/20 text-white"
+                              : "hover:bg-blue-500/10 hover:text-white"
+                          }`}
+                        >
+                          {dev.ip}
+                        </button>
+                      ))
+                    ) : (
+                      <div className="px-4 py-3 text-sm text-gray-500">
+                        No matching devices found
+                      </div>
+                    )}
+                  </div>
+
+                  {filteredDevices.length > 0 && (
+                    <div className="px-4 py-2 text-xs text-gray-500 border-t border-gray-700">
+                      Showing up to 30 matching devices
+                      <span className="float-right">
+                        ↑ ↓ Navigate · Enter Select · Esc Close
+                      </span>
                     </div>
                   )}
                 </div>
